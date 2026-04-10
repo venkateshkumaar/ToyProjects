@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Network Monitor</title>
+    <style>
+        /* Dark theme optimized for large screens */
+        body {
+            background-color: #121212;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #333;
+        }
+        h1 { margin: 0; font-size: 2.5rem; }
+        
+        /* Grid layout for device cards */
+        #dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+        }
+        
+        /* Styling for the device cards */
+        .card {
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            transition: background-color 0.3s ease;
+        }
+        
+        /* Prioritized Failure colors */
+        .up { background-color: #1b5e20; }    /* Green */
+        .down { background-color: #b71c1c; }  /* Red */
+        
+        /* Stop Button Styling */
+        button {
+            padding: 10px 20px;
+            font-size: 1.2rem;
+            background-color: #f39c12;
+            color: black;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover { background-color: #e67e22; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Live Network Monitor</h1>
+        <button id="stopBtn" onclick="toggleMonitoring()">Stop Auto-Update</button>
+    </div>
+
+    <div id="dashboard">
+        <h2>Loading network status...</h2>
+    </div>
+
+    <script>
+        let isMonitoring = true;
+        let updateInterval;
+
+        // Function to fetch data from the Flask API and update the DOM
+        async function fetchStatus() {
+            if (!isMonitoring) return;
+
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+                
+                const dashboard = document.getElementById('dashboard');
+                dashboard.innerHTML = ''; // Clear previous data
+
+                // Iterate through the sorted results and create HTML cards
+                data.forEach(device => {
+                    const card = document.createElement('div');
+                    // Add the 'card' class and either 'up' or 'down' for the color
+                    card.className = `card ${device.status}`; 
+                    card.innerHTML = `${device.ip} <br> <span style="font-size: 1rem; opacity: 0.8">${device.status.toUpperCase()}</span>`;
+                    dashboard.appendChild(card);
+                });
+            } catch (error) {
+                console.error("Error fetching status:", error);
+            }
+        }
+
+        // Step 5: Automatically update every 5 seconds
+        function startMonitoring() {
+            fetchStatus(); // Fetch immediately on load
+            updateInterval = setInterval(fetchStatus, 5000); // 5000ms = 5 seconds
+        }
+
+        // Step 6: Handle the Stop/Start button logic
+        function toggleMonitoring() {
+            const btn = document.getElementById('stopBtn');
+            if (isMonitoring) {
+                clearInterval(updateInterval); // Stop the loop
+                isMonitoring = false;
+                btn.innerText = "Start Auto-Update";
+                btn.style.backgroundColor = "#3498db"; // Change to blue
+            } else {
+                isMonitoring = true;
+                btn.innerText = "Stop Auto-Update";
+                btn.style.backgroundColor = "#f39c12"; // Revert to orange
+                startMonitoring(); // Restart the loop
+            }
+        }
+
+        // Initialize the app when the page loads
+        window.onload = startMonitoring;
+    </script>
+</body>
+</html>

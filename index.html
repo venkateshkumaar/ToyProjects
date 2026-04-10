@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Network Dashboard</title>
+
+    <!-- FIXED FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #1e1e1e;
+            color: white;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #333;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        h1 { margin: 0; font-size: 2.5em; }
+
+        button {
+            padding: 10px 20px;
+            font-size: 1.2em;
+            background-color: #f39c12;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover { background-color: #e67e22; }
+
+        .device-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .device-card {
+            padding: 20px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            font-size: 1.5em;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+        }
+
+        .device-icon {
+            font-size: 1.8em;
+            margin-right: 15px;
+        }
+
+        .device-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .device-ip {
+            font-size: 0.6em;
+            font-weight: normal;
+            opacity: 0.8;
+        }
+
+        .online { background-color: #27ae60; }
+        .offline {
+            background-color: #c0392b;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Network Status Monitor</h1>
+    <button id="toggleBtn" onclick="toggleUpdates()">Stop Live Updates</button>
+</div>
+
+<div class="device-grid" id="dashboard">
+    <h2>Loading network status...</h2>
+</div>
+
+<script>
+    let updateInterval;
+    let isUpdating = true;
+
+    async function fetchStatus() {
+        try {
+            const response = await fetch("http://127.0.0.1:8000/api/status");
+            const devices = await response.json();
+
+            const dashboard = document.getElementById('dashboard');
+            dashboard.innerHTML = '';
+
+            devices.forEach(device => {
+                const card = document.createElement('div');
+                card.className = `device-card ${device.status}`;
+
+                card.innerHTML = `
+                    <div class="device-icon">
+                        <i class="${device.icon}"></i>
+                    </div>
+                    <div class="device-info">
+                        <span>${device.name}</span>
+                        <span class="device-ip">${device.ip}</span>
+                    </div>
+                `;
+
+                dashboard.appendChild(card);
+            });
+
+        } catch (error) {
+            console.error("Error fetching status:", error);
+        }
+    }
+
+    function startUpdates() {
+        fetchStatus();
+        updateInterval = setInterval(fetchStatus, 3000);
+    }
+
+    function toggleUpdates() {
+        const btn = document.getElementById('toggleBtn');
+
+        if (isUpdating) {
+            clearInterval(updateInterval);
+            btn.innerText = "Resume Live Updates";
+            btn.style.backgroundColor = "#2ecc71";
+            isUpdating = false;
+        } else {
+            startUpdates();
+            btn.innerText = "Stop Live Updates";
+            btn.style.backgroundColor = "#f39c12";
+            isUpdating = true;
+        }
+    }
+
+    window.onload = startUpdates;
+</script>
+
+</body>
+</html>

@@ -1,0 +1,55 @@
+import platform
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from flask import Flask, render_template, jsonify
+
+app = Flask(__name__)
+
+# Define your devices here. Include the IP, a display name, and a FontAwesome icon class.
+DEVICES = [
+    {"ip": "8.8.8.8", "name": "Google DNS", "icon": "fas fa-globe"},
+    {"ip": "1.1.1.1", "name": "Cloudflare DNS", "icon": "fas fa-cloud"},
+    {"ip": "192.168.1.1", "name": "Main Router", "icon": "fas fa-network-wired"},
+    {"ip": "10.0.0.254", "name": "Offline Switch", "icon": "fas fa-server"}, # Example of a failing IP
+    {"ip": "10.0.140.2", "name": "COre-Switch", "icon": "fas fa-server"}
+]
+
+def ping_device(device):
+    # Determine the correct ping argument based on the OS
+    param = '-n' if platform.system().lower() == 'windows' else '-c'
+    command = ['ping', param, '1', device['ip']]
+    
+    try:
+        # Run the ping command with a 2-second timeout to prevent hanging
+        output = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2)
+        is_up = output.returncode == 0
+    except subprocess.TimeoutExpired:
+        is_up = False
+    except Exception:
+        is_up = False
+
+    return {
+        "ip": device["ip"],
+        "name": device["name"],
+        "icon": device["icon"],
+        "status": "online" if is_up else "offline"
+    }
+
+@app.route('/')
+def index():
+    # Serve the main dashboard page
+    return render_template('index.html')
+
+@app.route('/api/status')
+def status():
+    # Ping all devices concurrently
+    with ThreadPoolExecutor(max_workers=10) as executor:
+        results = list(executor.map(ping_device, DEVICES))
+    
+    # Prioritize failed pings: sort so that 'offline' devices appear at the top of the list
+    results.sort(key=lambda x: x['status'] == 'online')
+    
+    return jsonify(results)
+
+if __name__ == '__main__':
+    app.run(debug=True, host='0.0.0.0', port=5000)

@@ -1,0 +1,59 @@
+import subprocess
+import platform
+import concurrent.futures
+from flask import Flask, jsonify, render_template
+
+app = Flask(__name__)
+
+# List of IP addresses or hostnames to monitor
+DEVICES = [
+    "8.8.8.8",       # Google DNS (Example)
+    "1.1.1.1",       # Cloudflare DNS (Example)
+    "192.168.1.1",   # Local Router (Example)
+    "10.0.0.99",      # Fake IP to simulate a 'down' device
+    "10.0.140.1"
+]
+
+def ping_device(ip):
+    """Pings a single device and returns its status."""
+    # Windows uses '-n', Linux/Mac uses '-c' for ping counts
+    param = '-n' if platform.system().lower() == 'windows' else '-c'
+    
+    # Construct the ping command to send exactly 1 packet
+    command = ['ping', param, '1', ip]
+    
+    try:
+        # Run the command. timeout=2 prevents hanging on dead IPs
+        output = subprocess.run(command, capture_output=True, text=True, timeout=2)
+        
+        # returncode 0 means the ping was successful
+        if output.returncode == 0:
+            return {"ip": ip, "status": "up"}
+        else:
+            return {"ip": ip, "status": "down"}
+    except Exception:
+        # Catch timeouts or other errors
+        return {"ip": ip, "status": "down"}
+
+@app.route('/')
+def home():
+    """Serves the main dashboard page."""
+    return render_template('index.html')
+
+@app.route('/api/status')
+def get_status():
+    """API endpoint that pings all devices and returns the results."""
+    results = []
+    
+    # Use ThreadPoolExecutor to ping all devices at the same time
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        results = list(executor.map(ping_device, DEVICES))
+    
+    # Step 4: Prioritize failed pings (sort so 'down' is first in the list)
+    results.sort(key=lambda x: x['status'] == 'up')
+    
+    return jsonify(results)
+
+if __name__ == '__main__':
+    # Run the app on all available interfaces on port 5000
+    app.run(host='0.0.0.0', port=5000, debug=True)
